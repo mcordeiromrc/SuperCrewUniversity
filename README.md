@@ -23,7 +23,7 @@ flowchart LR
   W --> E[Enhancer]
   E --> RV[Reviewer]
   RV --> F[Finalizer]
-  F --> GD[Google Docs (MCP)]
+  F --> GD["Google Docs (via MCP)"]
 ```
 
 ## Features (o que já funciona)
