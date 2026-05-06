@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Configuração</h1>
+      <p class="text-slate-300 mt-1">Defina a API Key do OpenRouter e o modelo padrão para o laboratório.</p>
+    </div>
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4">
+      <h2 class="text-sm font-semibold">OpenRouter</h2>
+      <div class="mt-3 text-xs text-slate-400">
+        {% if openrouter_key_last4 %}
+          Key configurada: ****{{ openrouter_key_last4 }}
+        {% else %}
+          Key não configurada neste servidor.
+        {% endif %}
+      </div>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">OpenRouter API Key</label>
+        <input id="openrouter-key" type="password" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm" placeholder="sk-or-..." />
+        <div class="mt-2 text-xs text-slate-500">A key não é gravada no SQLite. Fica em memória do servidor e no seu browser (localStorage) para facilitar reruns.</div>
+      </div>
+    </div>
+
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4">
+      <h2 class="text-sm font-semibold">Modelo</h2>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Modelo padrão</label>
+        <input id="default-model" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono" value="{{ default_model }}" />
+      </div>
+      <div class="mt-2 text-xs text-slate-500">Este valor é o modelo padrão do sistema.</div>
+    </div>
+  </div>
+
+  <div class="mt-6 rounded border border-slate-800 bg-slate-900/40 p-4">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-semibold">Overrides por Agente</h2>
+        <div class="text-xs text-slate-400 mt-1">Opcional: defina um modelo e/ou uma API key específica por agente.</div>
+      </div>
+    </div>
+
+    <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
+      {% for agent in agents %}
+        <div class="rounded border border-slate-800 bg-slate-950/30 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-semibold">{{ agent }}</div>
+            <div class="text-xs text-slate-400">
+              {% set k4 = agent_keys_last4[agent] %}
+              {% if k4 %}key ****{{ k4 }}{% else %}key (global){% endif %}
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="block text-xs text-slate-400">Modelo</label>
+            <input data-agent-model="{{ agent }}" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono" value="{{ agent_models[agent] if agent_models and agent in agent_models else '' }}" placeholder="(vazio = usa modelo padrão)" />
+          </div>
+          <div class="mt-3">
+            <label class="block text-xs text-slate-400">API Key (override)</label>
+            <input data-agent-key="{{ agent }}" type="password" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm" placeholder="(vazio = usa key global)" />
+            <div class="mt-2 text-xs text-slate-500">A key por agente não é persistida no SQLite.</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="mt-4 flex gap-2">
+    <button id="save" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Salvar</button>
+    <div class="text-xs text-slate-400 self-center" id="status"></div>
+  </div>
+
+  <script>
+    const keyEl = document.getElementById("openrouter-key");
+    const modelEl = document.getElementById("default-model");
+    keyEl.value = localStorage.getItem("openrouter_api_key") || "";
+    modelEl.value = localStorage.getItem("default_model") || modelEl.value;
+
+    document.getElementById("save").addEventListener("click", async () => {
+      const openrouter_api_key = keyEl.value.trim();
+      const default_model = modelEl.value.trim();
+
+      if (openrouter_api_key) localStorage.setItem("openrouter_api_key", openrouter_api_key);
+      if (default_model) localStorage.setItem("default_model", default_model);
+
+      const agent_models = {};
+      document.querySelectorAll("[data-agent-model]").forEach((el) => {
+        const agent = el.getAttribute("data-agent-model");
+        const v = (el.value || "").trim();
+        agent_models[agent] = v;
+        if (v) localStorage.setItem(`agent_model__${agent}`, v);
+        else localStorage.removeItem(`agent_model__${agent}`);
+      });
+
+      const agent_keys = {};
+      document.querySelectorAll("[data-agent-key]").forEach((el) => {
+        const agent = el.getAttribute("data-agent-key");
+        const v = (el.value || "").trim();
+        agent_keys[agent] = v;
+        if (v) localStorage.setItem(`agent_key__${agent}`, v);
+        else localStorage.removeItem(`agent_key__${agent}`);
+      });
+
+      const resp = await fetch("/settings/api", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({openrouter_api_key, default_model, agent_models, agent_keys})
+      });
+      const data = await resp.json();
+      document.getElementById("status").textContent = resp.ok ? "Salvo." : ("Erro: " + JSON.stringify(data));
+    });
+
+    document.querySelectorAll("[data-agent-model]").forEach((el) => {
+      const agent = el.getAttribute("data-agent-model");
+      const saved = localStorage.getItem(`agent_model__${agent}`);
+      if (saved && !el.value) el.value = saved;
+    });
+
+    document.querySelectorAll("[data-agent-key]").forEach((el) => {
+      const agent = el.getAttribute("data-agent-key");
+      const saved = localStorage.getItem(`agent_key__${agent}`);
+      if (saved) el.value = saved;
+    });
+  </script>
+{% endblock %}

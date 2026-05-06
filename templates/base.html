@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>{{ title or "SuperCrew University Lab" }}</title>
+  </head>
+  <body class="bg-slate-950 text-slate-100">
+    <div class="min-h-screen">
+      <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur">
+        <div class="mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <a href="{{ url_for('chat.chat_root') }}" class="font-semibold tracking-tight">SuperCrew Lab</a>
+            <span class="text-xs text-slate-400">CrewAI + MCP + OpenRouter</span>
+          </div>
+          <nav class="flex items-center gap-4 text-sm">
+            <a class="text-slate-200 hover:text-white" href="{{ url_for('chat.chat_root') }}">Chat</a>
+            <a class="text-slate-200 hover:text-white" href="{{ url_for('executions.list_executions') }}">Execuções</a>
+            <a class="text-slate-200 hover:text-white" href="{{ url_for('home.dashboard') }}">Dashboard</a>
+            <a class="text-slate-200 hover:text-white" href="{{ url_for('agent_lab.agents_list') }}">Laboratório</a>
+            <a class="text-slate-200 hover:text-white" href="{{ url_for('settings.settings_page') }}">Config</a>
+          </nav>
+        </div>
+      </header>
+      <main class="mx-auto max-w-6xl px-4 py-6">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </body>
+</html>

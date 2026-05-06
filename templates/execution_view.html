@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Execução</h1>
+      <div class="mt-1 text-sm text-slate-300">
+        <span class="font-mono text-xs">{{ execution.id }}</span>
+        <span class="mx-2 text-slate-600">•</span>
+        <span id="exec-status">{{ execution.status }}</span>
+        {% if execution.openrouter_key_last4 %}
+          <span class="mx-2 text-slate-600">•</span>
+          <span class="text-slate-400">key ****{{ execution.openrouter_key_last4 }}</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="flex gap-3">
+      <a href="{{ url_for('executions.view_result', execution_id=execution.id) }}" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm font-medium">Resultado</a>
+      <button id="run-full" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Rodar Pipeline</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-6">
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4">
+      <h2 class="text-sm font-semibold">Input / Config</h2>
+
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Tema</label>
+        <input id="cfg-topic" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm" value="{{ execution.topic or '' }}" />
+      </div>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Link</label>
+        <input id="cfg-url" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm" value="{{ execution.source_url or '' }}" />
+      </div>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Modelo padrão</label>
+        <input id="cfg-model" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono" value="{{ execution.model_default or '' }}" />
+      </div>
+
+      <details class="mt-3">
+        <summary class="cursor-pointer text-xs text-slate-300">Overrides por agente</summary>
+        <div class="mt-3 grid grid-cols-1 gap-3">
+          {% for agent in agents %}
+            <div>
+              <div class="text-xs text-slate-400">{{ agent }}</div>
+              <input data-override-agent="{{ agent }}" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono" value="{{ execution.config.model_overrides[agent] if execution.config and execution.config.model_overrides and agent in execution.config.model_overrides else '' }}" />
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+
+      <div class="mt-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs text-slate-400">Credenciais/Modelo</div>
+            <div class="text-xs text-slate-500">API key e modelo padrão são configurados em Config.</div>
+          </div>
+          <a class="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium" href="{{ url_for('settings.settings_page') }}">Abrir Config</a>
+        </div>
+        <div class="mt-2 flex gap-2">
+          <button id="save-config" class="px-3 py-2 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium">Salvar Config</button>
+        </div>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-xs font-semibold text-slate-300">Etapas</h3>
+        <div class="mt-2 space-y-2">
+          {% for s in stage_specs %}
+            <div class="rounded border border-slate-800 bg-slate-950/30 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-sm">
+                  <span class="font-semibold">{{ s.label }}</span>
+                  <span class="text-slate-500 mx-1">•</span>
+                  <span class="text-slate-300 text-xs">{{ s.agent_name }}</span>
+                </div>
+                <div class="text-xs text-slate-300" id="stage-status-{{ s.stage }}">
+                  {% set st = (stages | selectattr('stage_name','equalto', s.stage) | list | first) %}
+                  {{ st.status if st else "pending" }}
+                </div>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button data-run-stage="{{ s.stage }}" data-run-mode="single" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Rodar só etapa</button>
+                <button data-run-stage="{{ s.stage }}" data-run-mode="from" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Rodar daqui até fim</button>
+                <button data-view-stage="{{ s.stage }}" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Ver output</button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4 lg:col-span-1">
+      <h2 class="text-sm font-semibold">Logs (polling)</h2>
+      <div class="mt-3 text-xs text-slate-400">Atualiza automaticamente (2s). Use filtros no próprio browser se necessário.</div>
+      <div id="logs" class="mt-3 h-[70vh] overflow-auto rounded border border-slate-800 bg-slate-950/30 p-3 font-mono text-xs leading-relaxed"></div>
+    </div>
+
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4 lg:col-span-1">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold">Resultado (parcial/final)</h2>
+        <div class="text-xs text-slate-400" id="output-meta"></div>
+      </div>
+      <pre id="output" class="mt-3 h-[70vh] overflow-auto rounded border border-slate-800 bg-slate-950/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"></pre>
+    </div>
+  </div>
+
+  <script>
+    const executionId = "{{ execution.id }}";
+    let sinceId = 0;
+
+    function getStoredKey() {
+      return localStorage.getItem("openrouter_api_key") || "";
+    }
+
+    document.getElementById("save-config").addEventListener("click", async () => {
+      const defaultModel = document.getElementById("cfg-model").value.trim();
+      const topic = document.getElementById("cfg-topic").value.trim();
+      const sourceUrl = document.getElementById("cfg-url").value.trim();
+      const overrides = {};
+      document.querySelectorAll("[data-override-agent]").forEach((el) => {
+        const agent = el.getAttribute("data-override-agent");
+        const v = (el.value || "").trim();
+        if (v) overrides[agent] = v;
+      });
+      await fetch(`/executions/api/${executionId}/config`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({default_model: defaultModel, topic, source_url: sourceUrl, model_overrides: overrides})
+      });
+    });
+
+    async function runPipeline(mode, stage) {
+      const key = getStoredKey();
+      await fetch(`/executions/api/${executionId}/run`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode, stage, openrouter_api_key: key})
+      });
+    }
+
+    document.getElementById("run-full").addEventListener("click", () => runPipeline("full", "research"));
+    document.querySelectorAll("[data-run-stage]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        runPipeline(btn.getAttribute("data-run-mode"), btn.getAttribute("data-run-stage"));
+      });
+    });
+
+    document.querySelectorAll("[data-view-stage]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const stage = btn.getAttribute("data-view-stage");
+        const resp = await fetch(`/executions/api/${executionId}/stage/${stage}`);
+        const data = await resp.json();
+        const st = data.stage;
+        document.getElementById("output").textContent = st.output_text || "";
+        document.getElementById("output-meta").textContent = `${st.stage_name} • ${st.status} • ${st.model_used || ""}`;
+      });
+    });
+
+    function appendLogLine(line) {
+      const logsEl = document.getElementById("logs");
+      logsEl.textContent += line + "\n";
+      logsEl.scrollTop = logsEl.scrollHeight;
+    }
+
+    async function pollStatus() {
+      const resp = await fetch(`/executions/api/${executionId}/status`);
+      const data = await resp.json();
+      document.getElementById("exec-status").textContent = data.execution.status;
+      (data.stages || []).forEach((s) => {
+        const el = document.getElementById(`stage-status-${s.stage_name}`);
+        if (el) el.textContent = s.status;
+      });
+    }
+
+    async function pollLogs() {
+      const resp = await fetch(`/executions/api/${executionId}/logs?since_id=${sinceId}`);
+      const data = await resp.json();
+      (data.logs || []).forEach((l) => {
+        const stage = l.stage_name ? `[${l.stage_name}]` : "";
+        const agent = l.agent_name ? `(${l.agent_name})` : "";
+        const msg = `${l.id} ${l.ts} ${l.level.toUpperCase()} ${stage}${agent} ${l.message}`;
+        appendLogLine(msg);
+        if (l.data_json && l.level === "debug") {
+          appendLogLine(String(l.data_json).slice(0, 500));
+        }
+        if (l.data && Object.keys(l.data).length) {
+          appendLogLine(JSON.stringify(l.data).slice(0, 1200));
+        }
+      });
+      sinceId = data.next_since_id || sinceId;
+    }
+
+    async function tick() {
+      await pollStatus();
+      await pollLogs();
+    }
+
+    tick();
+    setInterval(tick, 2000);
+  </script>
+{% endblock %}

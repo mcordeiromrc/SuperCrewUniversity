@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Comparar Execuções</h1>
+      <p class="text-slate-300 mt-1">Comparação rápida de saídas por etapa (lado a lado).</p>
+    </div>
+  </div>
+
+  <form class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3" method="get" action="{{ url_for('executions.compare_executions') }}">
+    <div>
+      <label class="block text-xs text-slate-400">Execução A</label>
+      <select name="left" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono">
+        <option value="">-- selecione --</option>
+        {% for e in executions %}
+          <option value="{{ e.id }}" {% if left and left.id == e.id %}selected{% endif %}>{{ e.id }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400">Execução B</label>
+      <select name="right" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono">
+        <option value="">-- selecione --</option>
+        {% for e in executions %}
+          <option value="{{ e.id }}" {% if right and right.id == e.id %}selected{% endif %}>{{ e.id }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex items-end">
+      <button class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium w-full" type="submit">Comparar</button>
+    </div>
+  </form>
+
+  {% if left and right %}
+    <div class="mt-6 overflow-hidden rounded border border-slate-800">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-900/60 text-slate-300">
+          <tr>
+            <th class="text-left px-3 py-2 w-40">Etapa</th>
+            <th class="text-left px-3 py-2">Execução A</th>
+            <th class="text-left px-3 py-2">Execução B</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          {% for s in stage_specs %}
+            {% set a = left_stages.get(s.stage) %}
+            {% set b = right_stages.get(s.stage) %}
+            <tr class="bg-slate-950/10 align-top">
+              <td class="px-3 py-2">
+                <div class="font-semibold">{{ s.label }}</div>
+                <div class="text-xs text-slate-400">{{ s.agent_name }}</div>
+              </td>
+              <td class="px-3 py-2">
+                <div class="text-xs text-slate-400">{{ a.status if a else "-" }}</div>
+                <pre class="mt-2 whitespace-pre-wrap font-mono text-xs text-slate-100">{{ (a.output_text if a else "") | truncate(1500, True, "…") }}</pre>
+              </td>
+              <td class="px-3 py-2">
+                <div class="text-xs text-slate-400">{{ b.status if b else "-" }}</div>
+                <pre class="mt-2 whitespace-pre-wrap font-mono text-xs text-slate-100">{{ (b.output_text if b else "") | truncate(1500, True, "…") }}</pre>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% endblock %}

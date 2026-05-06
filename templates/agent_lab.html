@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Laboratório de Agentes</h1>
+      <p class="text-slate-300 mt-1">Teste agentes isoladamente, edite prompts e compare respostas.</p>
+    </div>
+    <a href="{{ url_for('settings.settings_page') }}" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm font-medium">Config</a>
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4">
+      <h2 class="text-sm font-semibold">Agentes</h2>
+      <div class="mt-3 space-y-2">
+        {% for a in agents %}
+          <a class="block rounded border border-slate-800 bg-slate-950/30 px-3 py-2 hover:bg-slate-900/40" href="{{ url_for('agent_lab.agent_edit', agent_name=a.name) }}">
+            <div class="text-sm font-semibold">{{ a.name }}</div>
+            <div class="text-xs text-slate-400">prompt v{{ a.latest_prompt.version }} • {{ a.latest_prompt.name }}</div>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4 lg:col-span-2">
+      <h2 class="text-sm font-semibold">Teste rápido</h2>
+      <p class="text-xs text-slate-400 mt-1">Selecione um agente na lista para editar ou execute aqui escolhendo um agente.</p>
+
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400">Agente</label>
+          <select id="lab-agent" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm">
+            {% for a in agents %}
+              <option value="{{ a.name }}">{{ a.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400">Modelo</label>
+          <input id="lab-model" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono" placeholder="openai/gpt-4o-mini" />
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Input</label>
+        <textarea id="lab-input" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono h-32" placeholder="Digite um comando/teste..."></textarea>
+      </div>
+
+      <div class="mt-3 flex gap-2">
+        <button id="lab-run" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Executar</button>
+        <a href="{{ url_for('settings.settings_page') }}" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm font-medium">Ajustar Config</a>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded border border-slate-800 bg-slate-950/30 p-3">
+          <div class="text-xs text-slate-400">Logs</div>
+          <pre id="lab-logs" class="mt-2 h-64 overflow-auto font-mono text-xs whitespace-pre-wrap"></pre>
+        </div>
+        <div class="rounded border border-slate-800 bg-slate-950/30 p-3">
+          <div class="text-xs text-slate-400">Output</div>
+          <pre id="lab-output" class="mt-2 h-64 overflow-auto font-mono text-xs whitespace-pre-wrap"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const modelInput = document.getElementById("lab-model");
+    modelInput.value = localStorage.getItem("default_model") || "openai/gpt-4o-mini";
+
+    document.getElementById("lab-run").addEventListener("click", async () => {
+      const agent = document.getElementById("lab-agent").value;
+      const openrouter_api_key = localStorage.getItem("openrouter_api_key") || "";
+      const model = modelInput.value.trim();
+      const input_text = document.getElementById("lab-input").value;
+
+      const resp = await fetch(`/lab/api/agents/${agent}/run`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({openrouter_api_key, model, input_text})
+      });
+      const data = await resp.json();
+      document.getElementById("lab-logs").textContent = JSON.stringify(data.logs || [], null, 2);
+      document.getElementById("lab-output").textContent = data.output_text || JSON.stringify(data, null, 2);
+    });
+  </script>
+{% endblock %}

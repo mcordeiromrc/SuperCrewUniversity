@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Execuções</h1>
+      <p class="text-slate-300 mt-1">Histórico de execuções e acesso à inspeção detalhada.</p>
+    </div>
+    <a href="{{ url_for('executions.new_execution') }}" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Nova Execução</a>
+  </div>
+
+  <div class="mt-6 overflow-hidden rounded border border-slate-800">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900/60 text-slate-300">
+        <tr>
+          <th class="text-left px-3 py-2">ID</th>
+          <th class="text-left px-3 py-2">Status</th>
+          <th class="text-left px-3 py-2">Tema</th>
+          <th class="text-left px-3 py-2">Modelo</th>
+          <th class="text-left px-3 py-2">Criado</th>
+          <th class="text-left px-3 py-2">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800">
+        {% for e in executions %}
+          <tr class="bg-slate-950/10">
+            <td class="px-3 py-2 font-mono text-xs">{{ e.id }}</td>
+            <td class="px-3 py-2">{{ e.status }}</td>
+            <td class="px-3 py-2">{{ e.topic or "-" }}</td>
+            <td class="px-3 py-2">{{ e.model_default or "-" }}</td>
+            <td class="px-3 py-2">{{ e.created_at }}</td>
+            <td class="px-3 py-2">
+              <a class="text-indigo-400 hover:text-indigo-300" href="{{ url_for('executions.view_execution', execution_id=e.id) }}">Abrir</a>
+            </td>
+          </tr>
+        {% endfor %}
+        {% if executions|length == 0 %}
+          <tr><td class="px-3 py-4 text-slate-400" colspan="6">Nenhuma execução ainda.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

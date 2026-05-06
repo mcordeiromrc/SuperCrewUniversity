@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="flex items-start justify-between gap-6">
+    <div>
+      <h1 class="text-2xl font-semibold">Editar Prompt</h1>
+      <div class="mt-1 text-sm text-slate-300">{{ agent_name }}</div>
+    </div>
+    <a href="{{ url_for('agent_lab.agents_list') }}" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm font-medium">Voltar</a>
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4">
+      <h2 class="text-sm font-semibold">Versões</h2>
+      <div class="mt-3 space-y-2">
+        {% for v in versions %}
+          <div class="rounded border border-slate-800 bg-slate-950/30 p-3">
+            <div class="flex items-center justify-between">
+              <div class="text-xs text-slate-400">v{{ v.version }} • {{ v.name }}</div>
+              <button data-load-version="{{ v.id }}" class="text-xs text-indigo-400 hover:text-indigo-300">Carregar</button>
+            </div>
+            <div class="mt-1 text-xs text-slate-500">{{ v.created_at }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="rounded border border-slate-800 bg-slate-900/40 p-4 lg:col-span-2">
+      <h2 class="text-sm font-semibold">Prompt atual (v{{ latest.version }})</h2>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Nome da versão</label>
+        <input id="prompt-name" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm" value="manual" />
+      </div>
+      <div class="mt-3">
+        <label class="block text-xs text-slate-400">Texto do prompt</label>
+        <textarea id="prompt-text" class="mt-1 w-full rounded bg-slate-950 border border-slate-800 px-3 py-2 text-sm font-mono h-[55vh]">{{ latest.prompt_text }}</textarea>
+      </div>
+      <div class="mt-3 flex gap-2">
+        <button id="save" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">Salvar nova versão</button>
+      </div>
+      <div class="mt-3 text-xs text-slate-400" id="save-status"></div>
+    </div>
+  </div>
+
+  <script>
+    const agentName = "{{ agent_name }}";
+    const versions = {{ versions|tojson }};
+
+    document.querySelectorAll("[data-load-version]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.getAttribute("data-load-version"));
+        const v = versions.find(x => x.id === id);
+        if (!v) return;
+        document.getElementById("prompt-text").value = v.prompt_text;
+        document.getElementById("prompt-name").value = `from-v${v.version}`;
+      });
+    });
+
+    document.getElementById("save").addEventListener("click", async () => {
+      const name = document.getElementById("prompt-name").value.trim() || "manual";
+      const prompt_text = document.getElementById("prompt-text").value;
+      const form = new FormData();
+      form.append("name", name);
+      form.append("prompt_text", prompt_text);
+      const resp = await fetch(`/lab/agents/${agentName}/save`, {method: "POST", body: form});
+      document.getElementById("save-status").textContent = resp.ok ? "Salvo. Recarregue a página para ver a versão na lista." : "Erro ao salvar.";
+    });
+  </script>
+{% endblock %}
